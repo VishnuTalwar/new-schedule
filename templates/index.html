@@ -1,0 +1,1688 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Data - Scheduling App{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body py-2">
+                <div id="upload-section">
+                    <form id="upload-form" enctype="multipart/form-data" class="row align-items-end">
+                        <div class="col-md-6">
+                            <label for="file" class="form-label small">Select Excel or CSV file:</label>
+                            <input type="file" class="form-control form-control-sm" id="file" name="file" accept=".csv,.xlsx,.xls" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-upload me-1"></i>
+                                Upload
+                            </button>
+                            {% if existing_data %}
+                            <button type="button" class="btn btn-outline-secondary btn-sm ms-1" id="clear-data-btn">
+                                <i class="bi bi-x me-1"></i>
+                                Clear
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-3 text-end">
+                            <small class="text-muted">CSV, Excel (.xlsx, .xls)</small>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="loading" class="loading text-center py-2">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <span class="ms-2">Processing file...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="data-section" class="row mt-2" style="display: none;">
+    <div class="col-9">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h6 class="mb-0">
+                    <i class="bi bi-table me-2"></i>
+                    Data Overview
+                    <span id="filename-display" class="badge bg-secondary ms-2"></span>
+                </h6>
+                <div class="d-flex align-items-center">
+                    <span id="selection-info" class="text-muted me-3 small">0 rows selected</span>
+                    <span id="row-info" class="text-info me-3 small"></span>
+                    <button id="load-more" class="btn btn-outline-info btn-sm me-2" style="display: none;">
+                        <i class="bi bi-plus-circle"></i> Load More
+                    </button>
+                    <button id="select-all" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-check-square"></i> All
+                    </button>
+                    <button id="clear-selection" class="btn btn-outline-secondary btn-sm ms-1">
+                        <i class="bi bi-square"></i> Clear
+                    </button>
+                    <button id="toggle-filters" class="btn btn-outline-info btn-sm ms-2">
+                        <i class="bi bi-funnel"></i> Filters
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <!-- Column Filters -->
+                <div id="column-filters" class="border-bottom p-2" style="display: none; background-color: #f8f9fa;">
+                    <div class="row g-2" id="filter-inputs">
+                        <!-- Filter inputs will be generated here -->
+                    </div>
+                    <div class="mt-2">
+                        <button id="apply-filters" class="btn btn-primary btn-sm me-2">
+                            <i class="bi bi-search"></i> Apply Filters
+                        </button>
+                        <button id="clear-filters" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-x-circle"></i> Clear All
+                        </button>
+                        <span id="filter-info" class="ms-3 small text-muted"></span>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="data-table" class="table table-striped table-hover compact-table mb-0">
+                        <thead class="sticky-header">
+                            <tr id="table-header"></tr>
+                        </thead>
+                        <tbody id="table-body" class="table-body-container"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-3">
+        <div class="card h-100">
+            <div class="card-header py-2">
+                <h6 class="mb-0">
+                    <i class="bi bi-calendar-plus me-2"></i>
+                    Create Schedule
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="schedule-form">
+                    <div class="mb-3">
+                        <label for="schedule-name" class="form-label small">Schedule Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="schedule-name" required maxlength="100">
+                        <div class="form-text">
+                            <span id="name-feedback" class="text-muted small">Enter a unique name for your schedule</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="schedule-description" class="form-label small">Description</label>
+                        <textarea class="form-control form-control-sm" id="schedule-description" rows="2"></textarea>
+                    </div>
+
+                    <!-- Column Selection Section -->
+                    <div class="mb-3">
+                        <label class="form-label small">
+                            <i class="bi bi-columns me-1"></i>
+                            Schedule Columns
+                        </label>
+
+                        <!-- Mandatory Columns Info -->
+                        <div class="alert alert-info py-2 px-3 mb-2" style="font-size: 0.75rem;">
+                            <div class="fw-bold mb-1">✓ Mandatory Columns (Always Included):</div>
+                            <div id="mandatory-columns-list" class="small text-muted">
+                                Loading...
+                            </div>
+                        </div>
+
+                        <!-- Month Selection -->
+                        <div class="border rounded p-2" style="background-color: #f8f9fa;">
+                            <div class="fw-bold small mb-2">
+                                <i class="bi bi-calendar3 me-1"></i>
+                                Select Month Columns:
+                            </div>
+                            <div id="month-selection" class="row g-1">
+                                <!-- Month checkboxes will be generated here -->
+                            </div>
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="select-all-months">
+                                    <i class="bi bi-check-square me-1"></i>All Months
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm ms-1" id="clear-all-months">
+                                    <i class="bi bi-square me-1"></i>Clear All
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Selected Columns Summary -->
+                        <div class="mt-2">
+                            <small class="text-muted">
+                                Total columns in schedule: <span id="total-columns-count" class="fw-bold">8</span>
+                                (<span id="selected-months-count">0</span> month columns)
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="schedule-panel p-2 mb-3">
+                        <h6 class="mb-2 small">
+                            <i class="bi bi-list-check me-1"></i>
+                            Selected Items (<span id="selected-count">0</span>)
+                        </h6>
+                        <div id="selected-items">
+                            <p class="text-muted text-center mb-0 small">
+                                <i class="bi bi-arrow-left me-1"></i>
+                                Select rows from the table
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-sm" disabled id="create-schedule-btn">
+                            <i class="bi bi-save me-1"></i>
+                            Create Schedule
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Month selection styles */
+.month-checkbox-container {
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    padding: 4px 8px;
+    transition: all 0.15s ease;
+    background-color: white;
+}
+
+.month-checkbox-container:hover {
+    background-color: #f8f9fa;
+    border-color: #adb5bd;
+}
+
+.month-checkbox-container.selected {
+    background-color: #e3f2fd;
+    border-color: #2196f3;
+}
+
+.form-check-input:checked + .form-check-label {
+    color: #0d6efd;
+    font-weight: 500;
+}
+
+.mandatory-column {
+    display: inline-block;
+    background-color: #d4edda;
+    color: #155724;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    margin: 1px 2px;
+    border: 1px solid #c3e6cb;
+}
+
+/* Status-related styling enhancements */
+.status-row-open {
+    background-color: #d4edda !important;
+    border-left: 4px solid #28a745 !important;
+}
+
+.status-row-finished {
+    background-color: #f8d7da !important;
+    border-left: 4px solid #dc3545 !important;
+}
+
+.status-row-empty {
+    background-color: #e2e3e5 !important;
+    border-left: 4px solid #6c757d !important;
+}
+
+/* Status cell styling */
+.status-cell-open {
+    background-color: #d4edda !important;
+    border: 1px solid #28a745 !important;
+    color: #155724 !important;
+    font-weight: 500 !important;
+}
+
+.status-cell-finished {
+    background-color: #f8d7da !important;
+    border: 1px solid #dc3545 !important;
+    color: #721c24 !important;
+    font-weight: 500 !important;
+}
+
+.status-cell-empty {
+    background-color: #e2e3e5 !important;
+    border: 1px solid #6c757d !important;
+    color: #383d41 !important;
+    font-weight: 500 !important;
+}
+
+/* Status legend styling */
+#status-legend {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border: 1px solid #dee2e6 !important;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+#status-legend h6 {
+    color: #495057;
+    font-weight: 600;
+}
+
+.status-indicator {
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+}
+
+/* Enhanced table row hover effects with status awareness */
+.table-hover tbody tr:hover {
+    background-color: rgba(0,0,0,0.075) !important;
+}
+
+/* Selected row styling that works with status colors */
+.selected-row.status-row-open {
+    background-color: #c3e6cb !important;
+    border-left: 4px solid #28a745 !important;
+    box-shadow: inset 0 0 5px rgba(40, 167, 69, 0.3);
+}
+
+.selected-row.status-row-finished {
+    background-color: #f5c6cb !important;
+    border-left: 4px solid #dc3545 !important;
+    box-shadow: inset 0 0 5px rgba(220, 53, 69, 0.3);
+}
+
+.selected-row.status-row-empty {
+    background-color: #d6d8db !important;
+    border-left: 4px solid #6c757d !important;
+    box-shadow: inset 0 0 5px rgba(108, 117, 125, 0.3);
+}
+
+/* Status summary badges */
+.status-summary.dominant-open {
+    background-color: #d4edda;
+    border-color: #28a745;
+    color: #155724;
+}
+
+.status-summary.dominant-finished {
+    background-color: #f8d7da;
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.status-summary.dominant-empty {
+    background-color: #e2e3e5;
+    border-color: #6c757d;
+    color: #383d41;
+}
+
+/* Additional styles for improved remove buttons */
+.schedule-item {
+    border: 1px solid #e9ecef;
+    border-radius: 0.25rem;
+    background-color: white;
+    margin-bottom: 8px;
+    padding: 8px;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+}
+
+.schedule-item:hover {
+    background-color: #f8f9fa !important;
+    border-color: #dee2e6;
+}
+
+.remove-selected-item {
+    min-width: 24px !important;
+    min-height: 24px !important;
+    border-radius: 50% !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    opacity: 0.7;
+}
+
+.remove-selected-item:hover {
+    opacity: 1;
+    background-color: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: white !important;
+    transform: scale(1.1);
+}
+
+.remove-selected-item i {
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+/* Show remove buttons only on hover for cleaner look */
+.schedule-item .remove-selected-item {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.schedule-item:hover .remove-selected-item {
+    opacity: 0.7;
+}
+
+.schedule-item:hover .remove-selected-item:hover {
+    opacity: 1;
+}
+
+/* Ensure proper spacing */
+.schedule-item .d-flex {
+    gap: 8px;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentData = [];
+let selectedRows = [];
+let columns = [];
+let isProcessing = false;
+let allData = [];
+let filteredData = [];
+let activeFilters = {};
+const MAX_DISPLAY_ROWS = 1000;
+const CHUNK_SIZE = 500;
+
+// Status color mapping
+const STATUS_COLORS = {
+    'O': { background: '#d4edda', border: '#28a745', text: '#155724' }, // Green
+    'F': { background: '#f8d7da', border: '#dc3545', text: '#721c24' }, // Red
+    'L': { background: '#e2e3e5', border: '#6c757d', text: '#383d41' }  // Gray
+};
+
+// Month status columns mapping
+const MONTH_STATUS_COLUMNS = {
+    'Jan Status': 'Jan',
+    'Feb Status': 'Feb',
+    'Mrz Status': 'Mrz',  // Fixed: Changed from 'Mär' to 'Mrz'
+    'Apr Status': 'Apr',
+    'Mai Status': 'Mai',
+    'Jun Status': 'Jun',
+    'Jul Status': 'Jul',
+    'Aug Status': 'Aug',
+    'Sep Status': 'Sep',
+    'Okt Status': 'Okt',
+    'Nov Status': 'Nov',
+    'Dez Status': 'Dez'
+};
+
+// Column selection variables
+const MANDATORY_COLUMNS = [
+    'Kunde', 'Messstelle', 'Zapfstelle', 'Zapfstelle Option',
+    'Parameter', 'Proben Gesamt', 'Häufigkeit', 'Aktuell Gesamt'
+];
+let availableMonthColumns = [];
+let selectedMonthColumns = [];
+
+{% if existing_data %}
+currentData = {{ existing_data|tojson|safe }};
+columns = {{ existing_columns|tojson|safe }};
+{% endif %}
+
+// Function to get row status - returns the most prominent status
+function getRowDominantStatus(row) {
+    const statusCounts = { 'O': 0, 'F': 0, 'L': 0 };
+
+    Object.keys(MONTH_STATUS_COLUMNS).forEach(statusCol => {
+        const status = row[statusCol];
+        if (status && statusCounts.hasOwnProperty(status)) {
+            statusCounts[status]++;
+        }
+    });
+
+    // Priority: F (red) > L (gray) > O (green)
+    if (statusCounts['F'] > 0) return 'F';
+    if (statusCounts['L'] > 0) return 'L';
+    if (statusCounts['O'] > 0) return 'O';
+
+    return null;
+}
+
+// Function to get month-specific status for a cell
+function getMonthStatus(row, columnName) {
+    for (const [statusCol, monthName] of Object.entries(MONTH_STATUS_COLUMNS)) {
+        if (columnName.toLowerCase().includes(monthName.toLowerCase())) {
+            return row[statusCol];
+        }
+    }
+    return null;
+}
+
+// Function to detect and display available columns
+function detectAndDisplayColumns() {
+    if (!columns || columns.length === 0) {
+        return;
+    }
+
+    const foundMandatory = [];
+    const missingMandatory = [];
+    const monthColumns = [];
+
+    // Check mandatory columns
+    MANDATORY_COLUMNS.forEach(mandatoryCol => {
+        const found = columns.find(col =>
+            col.toLowerCase().includes(mandatoryCol.toLowerCase()) ||
+            mandatoryCol.toLowerCase().includes(col.toLowerCase())
+        );
+
+        if (found) {
+            foundMandatory.push(found);
+        } else {
+            missingMandatory.push(mandatoryCol);
+        }
+    });
+
+    // Find month columns - looking for patterns like "Jan KW", "Jan Ist", "Jan Datum"
+    const monthPatterns = [
+        /jan|januar/i, /feb|februar/i, /mrz|märz|mar/i, /apr|april/i, /mai|may/i, /jun|juni/i,
+        /jul|juli/i, /aug|august/i, /sep|september/i, /okt|oktober/i, /nov|november/i, /dez|dezember/i
+    ];
+
+    columns.forEach(col => {
+        const colLower = col.toLowerCase();
+        const isMandatory = foundMandatory.some(mandatory =>
+            mandatory.toLowerCase() === colLower
+        );
+
+        if (!isMandatory && !col.includes('Status')) {
+            // Check if this is a month-related column
+            const isMonthColumn = monthPatterns.some(pattern => pattern.test(colLower)) ||
+                                 /\b(jan|feb|mär|apr|mai|jun|jul|aug|sep|okt|nov|dez)\b/i.test(colLower);
+
+            if (isMonthColumn) {
+                monthColumns.push(col);
+            }
+        }
+    });
+
+    availableMonthColumns = monthColumns;
+    selectedMonthColumns = []; // Start with no months selected
+
+    // Update UI
+    updateMandatoryColumnsDisplay(foundMandatory, missingMandatory);
+    updateMonthSelectionUI();
+    updateColumnCounts();
+}
+
+function updateMandatoryColumnsDisplay(found, missing) {
+    const $container = $('#mandatory-columns-list');
+    let html = '';
+
+    found.forEach(col => {
+        html += `<span class="mandatory-column">${escapeHtml(col)}</span>`;
+    });
+
+    if (missing.length > 0) {
+        html += `<div class="mt-1 text-warning small">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            Missing: ${missing.map(col => `<em>${escapeHtml(col)}</em>`).join(', ')}
+        </div>`;
+    }
+
+    if (html === '') {
+        html = '<span class="text-muted">No mandatory columns detected</span>';
+    }
+
+    $container.html(html);
+}
+
+function updateMonthSelectionUI() {
+    const $container = $('#month-selection');
+    $container.empty();
+
+    if (availableMonthColumns.length === 0) {
+        $container.html('<div class="col-12 text-muted small text-center py-2">No month columns detected</div>');
+        return;
+    }
+
+    // Group month columns by month
+    const groupedMonths = groupMonthColumns(availableMonthColumns);
+
+    Object.keys(groupedMonths).forEach(monthKey => {
+        const monthCols = groupedMonths[monthKey];
+        const isSelected = monthCols.every(col => selectedMonthColumns.includes(col));
+
+        const colId = monthKey.replace(/[^a-zA-Z0-9]/g, '_');
+
+        const monthHtml = `
+            <div class="col-6">
+                <div class="month-checkbox-container ${isSelected ? 'selected' : ''}">
+                    <div class="form-check">
+                        <input class="form-check-input month-checkbox" type="checkbox"
+                               id="month_${colId}" ${isSelected ? 'checked' : ''}
+                               data-month-columns='${JSON.stringify(monthCols)}'>
+                        <label class="form-check-label small" for="month_${colId}">
+                            ${escapeHtml(monthKey)}
+                        </label>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.65rem;">
+                        ${monthCols.length} columns
+                    </div>
+                </div>
+            </div>`;
+
+        $container.append(monthHtml);
+    });
+}
+
+function groupMonthColumns(columns) {
+    const groups = {};
+
+    columns.forEach(col => {
+        // Extract month name from column
+        const monthMatch = col.match(/(Jan|Feb|Mrz|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)/i);
+        if (monthMatch) {
+            const monthName = monthMatch[1];
+            if (!groups[monthName]) {
+                groups[monthName] = [];
+            }
+            groups[monthName].push(col);
+        } else {
+            // Fallback grouping for other month-like columns
+            const firstWord = col.split(' ')[0];
+            const key = firstWord.length > 10 ? firstWord.substring(0, 10) + '...' : firstWord;
+            if (!groups[key]) {
+                groups[key] = [];
+            }
+            groups[key].push(col);
+        }
+    });
+
+    return groups;
+}
+
+function updateColumnCounts() {
+    const totalCols = MANDATORY_COLUMNS.length + selectedMonthColumns.length;
+    $('#total-columns-count').text(totalCols);
+    $('#selected-months-count').text(selectedMonthColumns.length);
+}
+
+// Enhanced renderRows function with color coding
+function renderRowsWithStatusColors(startIndex, endIndex, dataSource = null) {
+    const data = dataSource || allData;
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < data.length; i++) {
+        const row = data[i];
+        const originalIndex = dataSource ? allData.findIndex(r => JSON.stringify(r) === JSON.stringify(row)) : i;
+        const tr = document.createElement('tr');
+
+        const dominantStatus = getRowDominantStatus(row);
+
+        if (dominantStatus && STATUS_COLORS[dominantStatus]) {
+            const colors = STATUS_COLORS[dominantStatus];
+            tr.style.backgroundColor = colors.background;
+            tr.style.borderLeft = `4px solid ${colors.border}`;
+        }
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${originalIndex}"></td>`;
+
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+
+            const monthStatus = getMonthStatus(row, col);
+
+            let displayValue = escapeHtml(truncated);
+            let cellStyle = '';
+
+            if (monthStatus && STATUS_COLORS[monthStatus]) {
+                const colors = STATUS_COLORS[monthStatus];
+                cellStyle = `style="background-color: ${colors.background}; border: 1px solid ${colors.border}; color: ${colors.text}; font-weight: 500;"`;
+            }
+
+            if (activeFilters[col]) {
+                const regex = new RegExp(`(${escapeHtml(activeFilters[col])})`, 'gi');
+                displayValue = displayValue.replace(regex, '<mark>$1</mark>');
+            }
+
+            cellHtml += `<td title="${escapeHtml(value)}" ${cellStyle}>${displayValue}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+
+        if (dominantStatus) {
+            const statusText = dominantStatus === 'O' ? 'Offen' :
+                              dominantStatus === 'F' ? 'Fertig' : 'Leer';
+            tr.title = `Dominant Status: ${statusText}`;
+        }
+
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+
+    if (!dataSource) {
+        currentData = allData.slice(0, endIndex);
+    }
+}
+
+// Enhanced renderFilteredRows function
+function renderFilteredRowsWithStatusColors(startIndex, endIndex) {
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < filteredData.length; i++) {
+        const row = filteredData[i];
+        const originalIndex = allData.findIndex(r => JSON.stringify(r) === JSON.stringify(row));
+        const tr = document.createElement('tr');
+
+        const dominantStatus = getRowDominantStatus(row);
+
+        if (dominantStatus && STATUS_COLORS[dominantStatus]) {
+            const colors = STATUS_COLORS[dominantStatus];
+            tr.style.backgroundColor = colors.background;
+            tr.style.borderLeft = `4px solid ${colors.border}`;
+        }
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${originalIndex}"></td>`;
+
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+
+            const monthStatus = getMonthStatus(row, col);
+
+            let displayValue = escapeHtml(truncated);
+            let cellStyle = '';
+
+            if (monthStatus && STATUS_COLORS[monthStatus]) {
+                const colors = STATUS_COLORS[monthStatus];
+                cellStyle = `style="background-color: ${colors.background}; border: 1px solid ${colors.border}; color: ${colors.text}; font-weight: 500;"`;
+            }
+
+            if (activeFilters[col]) {
+                const regex = new RegExp(`(${escapeHtml(activeFilters[col])})`, 'gi');
+                displayValue = displayValue.replace(regex, '<mark>$1</mark>');
+            }
+
+            cellHtml += `<td title="${escapeHtml(value)}" ${cellStyle}>${displayValue}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+
+        if (dominantStatus) {
+            const statusText = dominantStatus === 'O' ? 'Offen' :
+                              dominantStatus === 'F' ? 'Fertig' : 'Leer';
+            tr.title = `Dominant Status: ${statusText}`;
+        }
+
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+    currentData = filteredData.slice(0, endIndex);
+}
+
+// Status legend component
+function addStatusLegend() {
+    return `
+        <div class="alert alert-light border mb-3" id="status-legend">
+            <h6 class="mb-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Status Legend
+            </h6>
+            <div class="d-flex flex-wrap gap-3">
+                <div class="d-flex align-items-center">
+                    <div class="status-indicator" style="background-color: #d4edda; border: 2px solid #28a745; width: 20px; height: 20px; border-radius: 3px; margin-right: 8px;"></div>
+                    <span class="small">O = Offen (Open)</span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="status-indicator" style="background-color: #f8d7da; border: 2px solid #dc3545; width: 20px; height: 20px; border-radius: 3px; margin-right: 8px;"></div>
+                    <span class="small">F = Fertig (Finished)</span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="status-indicator" style="background-color: #e2e3e5; border: 2px solid #6c757d; width: 20px; height: 20px; border-radius: 3px; margin-right: 8px;"></div>
+                    <span class="small">L = Leer (Empty)</span>
+                </div>
+            </div>
+            <div class="mt-2">
+                <small class="text-muted">
+                    
+
+                </small>
+            </div>
+        </div>`;
+}
+
+// Function to detect if data has status columns
+function hasStatusColumns(data) {
+    if (!data || data.length === 0) return false;
+
+    const firstRow = data[0];
+    return Object.keys(MONTH_STATUS_COLUMNS).some(statusCol =>
+        firstRow.hasOwnProperty(statusCol)
+    );
+}
+
+// Session storage functions for persistence
+function saveSelectionToSession() {
+    if (selectedRows.length > 0) {
+        const sessionData = {
+            selectedRows: selectedRows,
+            timestamp: Date.now()
+        };
+        try {
+            localStorage.setItem('selectedRows', JSON.stringify(sessionData));
+        } catch (e) {
+            // Fallback to storing in memory if localStorage fails
+            window.tempSelectedRows = sessionData;
+        }
+    } else {
+        try {
+            localStorage.removeItem('selectedRows');
+        } catch (e) {
+            delete window.tempSelectedRows;
+        }
+    }
+}
+
+function loadSelectionFromSession() {
+    let savedData = null;
+
+    try {
+        const savedItem = localStorage.getItem('selectedRows');
+        if (savedItem) {
+            savedData = JSON.parse(savedItem);
+        }
+    } catch (e) {
+        // Fallback to memory storage
+        savedData = window.tempSelectedRows;
+    }
+
+    if (savedData && savedData.selectedRows && savedData.timestamp) {
+        const age = Date.now() - savedData.timestamp;
+        if (age < 30 * 60 * 1000) { // 30 minutes
+            const parsedRows = savedData.selectedRows;
+            if (Array.isArray(parsedRows) && parsedRows.length > 0) {
+                selectedRows = parsedRows;
+                restoreTableCheckboxes();
+                updateSelectedDisplay();
+                console.log(`Restored ${parsedRows.length} selected rows from previous session`);
+            }
+        } else {
+            try {
+                localStorage.removeItem('selectedRows');
+            } catch (e) {
+                delete window.tempSelectedRows;
+            }
+        }
+    }
+}
+
+function restoreTableCheckboxes() {
+    $('.row-checkbox').prop('checked', false).closest('tr').removeClass('selected-row');
+
+    selectedRows.forEach(selectedRow => {
+        $('.row-checkbox').each(function() {
+            const rowIndex = parseInt($(this).data('row'));
+            const tableRow = allData[rowIndex];
+            if (tableRow && JSON.stringify(tableRow) === JSON.stringify(selectedRow)) {
+                $(this).prop('checked', true).closest('tr').addClass('selected-row');
+            }
+        });
+    });
+}
+
+// Modified displayDataOptimized function
+function displayDataOptimized(data, columns) {
+    allData = data;
+    filteredData = data;
+    currentData = data.slice(0, MAX_DISPLAY_ROWS);
+
+    let headerHtml = '<th style="width: 40px;"><input type="checkbox" id="header-checkbox"></th>';
+    columns.forEach(col => {
+        headerHtml += `<th>${escapeHtml(col)}</th>`;
+    });
+    $('#table-header').html(headerHtml);
+
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+
+    if (hasStatusColumns(data)) {
+        $('#status-legend').remove();
+        $('#data-section .col-9 .card-body').prepend(addStatusLegend());
+        renderRowsWithStatusColors(0, Math.min(MAX_DISPLAY_ROWS, data.length));
+    } else {
+        renderRows(0, Math.min(MAX_DISPLAY_ROWS, data.length));
+    }
+
+    updateRowInfo();
+
+    if (data.length > MAX_DISPLAY_ROWS) {
+        $('#load-more').show();
+    } else {
+        $('#load-more').hide();
+    }
+
+    $('#header-checkbox').off('change').on('change', function() {
+        $(this).is(':checked') ? $('#select-all').click() : $('#clear-selection').click();
+    });
+
+    // Trigger column detection for create schedule section
+    detectAndDisplayColumns();
+}
+
+$(document).ready(function() {
+    {% if existing_data %}
+    displayDataOptimized(currentData, columns);
+    $('#filename-display').text('{{ existing_filename }}');
+    $('#data-section').show();
+    loadSelectionFromSession();
+    {% endif %}
+
+    // Real-time schedule name validation
+    let nameCheckTimeout;
+    $('#schedule-name').on('input', function() {
+        const name = $(this).val().trim();
+        const $feedback = $('#name-feedback');
+
+        clearTimeout(nameCheckTimeout);
+
+        if (name.length === 0) {
+            $feedback.removeClass('text-success text-danger').addClass('text-muted')
+                    .text('Enter a unique name for your schedule');
+            return;
+        }
+
+        if (name.length < 2) {
+            $feedback.removeClass('text-success text-muted').addClass('text-danger')
+                    .text('Name must be at least 2 characters');
+            return;
+        }
+
+        $feedback.removeClass('text-success text-danger').addClass('text-muted')
+                .html('<i class="bi bi-hourglass me-1"></i>Checking availability...');
+
+        nameCheckTimeout = setTimeout(function() {
+            $.ajax({
+                url: '/check_schedule_name',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({name: name}),
+                success: function(response) {
+                    if (response.available) {
+                        $feedback.removeClass('text-danger text-muted').addClass('text-success')
+                                .html('<i class="bi bi-check-circle me-1"></i>' + response.message);
+                    } else {
+                        $feedback.removeClass('text-success text-muted').addClass('text-danger')
+                                .html('<i class="bi bi-x-circle me-1"></i>' + response.message);
+                    }
+                },
+                error: function() {
+                    $feedback.removeClass('text-success text-muted').addClass('text-warning')
+                            .html('<i class="bi bi-exclamation-triangle me-1"></i>Could not check name availability');
+                }
+            });
+        }, 500);
+    });
+
+    // Month selection handlers
+    $(document).on('change', '.month-checkbox', function() {
+        const monthColumns = JSON.parse($(this).attr('data-month-columns'));
+        const isChecked = $(this).is(':checked');
+
+        if (isChecked) {
+            monthColumns.forEach(col => {
+                if (!selectedMonthColumns.includes(col)) {
+                    selectedMonthColumns.push(col);
+                }
+            });
+        } else {
+            selectedMonthColumns = selectedMonthColumns.filter(col => !monthColumns.includes(col));
+        }
+
+        $(this).closest('.month-checkbox-container').toggleClass('selected', isChecked);
+        updateColumnCounts();
+    });
+
+    $('#select-all-months').click(function() {
+        selectedMonthColumns = [...availableMonthColumns];
+        $('.month-checkbox').prop('checked', true).closest('.month-checkbox-container').addClass('selected');
+        updateColumnCounts();
+    });
+
+    $('#clear-all-months').click(function() {
+        selectedMonthColumns = [];
+        $('.month-checkbox').prop('checked', false).closest('.month-checkbox-container').removeClass('selected');
+        updateColumnCounts();
+    });
+
+    $('#clear-data-btn').click(function() {
+        if (confirm('Clear current data? You will need to upload again.')) {
+            try {
+                localStorage.removeItem('selectedRows');
+            } catch (e) {
+                delete window.tempSelectedRows;
+            }
+            showLoading();
+            $.post('/clear_session').done(() => location.reload());
+        }
+    });
+
+    $('#upload-form').on('submit', function(e) {
+        e.preventDefault();
+
+        if (isProcessing) return;
+        isProcessing = true;
+
+        const formData = new FormData();
+        formData.append('file', $('#file')[0].files[0]);
+
+        showLoading();
+
+        $.ajax({
+            url: '/upload',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 30000,
+            success: function(response) {
+                hideLoading();
+
+                if (response.success) {
+                    currentData = response.data;
+                    allData = response.data;
+                    columns = response.columns;
+                    displayDataOptimized(response.data, response.columns);
+                    $('#filename-display').text(response.filename);
+                    $('#data-section').show();
+
+                    if (response.data.length > MAX_DISPLAY_ROWS) {
+                        showRowLimitInfo(response.data.length);
+                    }
+
+                    selectedRows = [];
+                    updateSelectedDisplay();
+                } else {
+                    showError(response.error || 'Upload failed');
+                }
+            },
+            error: function(xhr) {
+                hideLoading();
+                const error = xhr.responseJSON?.error || 'Upload failed';
+                showError(error);
+            },
+            complete: function() {
+                isProcessing = false;
+            }
+        });
+    });
+
+    $(document).on('change', '.row-checkbox', function() {
+        const rowIndex = parseInt($(this).data('row'));
+        const isChecked = $(this).is(':checked');
+
+        const row = allData[rowIndex];
+
+        if (isChecked) {
+            const existingIndex = selectedRows.findIndex(r => JSON.stringify(r) === JSON.stringify(row));
+            if (existingIndex === -1) {
+                selectedRows.push(row);
+            }
+            $(this).closest('tr').addClass('selected-row');
+        } else {
+            selectedRows = selectedRows.filter(r => JSON.stringify(r) !== JSON.stringify(row));
+            $(this).closest('tr').removeClass('selected-row');
+        }
+
+        clearTimeout(window.updateTimeout);
+        window.updateTimeout = setTimeout(() => {
+            updateSelectedDisplay();
+            saveSelectionToSession();
+        }, 100);
+    });
+
+    $(document).on('click', '.remove-selected-item', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const itemIndex = parseInt($(this).data('index'));
+        const rowToRemove = selectedRows[itemIndex];
+
+        selectedRows.splice(itemIndex, 1);
+
+        $('.row-checkbox').each(function() {
+            const rowIndex = parseInt($(this).data('row'));
+            const tableRow = allData[rowIndex];
+            if (JSON.stringify(tableRow) === JSON.stringify(rowToRemove)) {
+                $(this).prop('checked', false).closest('tr').removeClass('selected-row');
+            }
+        });
+
+        updateSelectedDisplay();
+        saveSelectionToSession();
+    });
+
+    $('#toggle-filters').click(function() {
+        const $filtersDiv = $('#column-filters');
+        const $btn = $(this);
+
+        if ($filtersDiv.is(':visible')) {
+            $filtersDiv.slideUp(200);
+            $btn.html('<i class="bi bi-funnel"></i> Filters');
+        } else {
+            generateFilterInputs();
+            $filtersDiv.slideDown(200);
+            $btn.html('<i class="bi bi-funnel-fill"></i> Hide Filters');
+        }
+    });
+
+    $('#apply-filters').click(function() {
+        applyFilters();
+    });
+
+    $('#clear-filters').click(function() {
+        clearAllFilters();
+    });
+
+    $('#load-more').click(function() {
+        loadMoreRows();
+    });
+
+    $('#select-all').click(() => {
+        $('.row-checkbox').prop('checked', true);
+        selectedRows = [...allData];
+        $('.row-checkbox').closest('tr').addClass('selected-row');
+        updateSelectedDisplay();
+        saveSelectionToSession();
+
+        if (allData.length > 500) {
+            alert(`Selected all ${allData.length} rows from your file (including those not currently displayed)`);
+        }
+    });
+
+    $('#clear-selection').click(() => {
+        $('.row-checkbox').prop('checked', false);
+        selectedRows = [];
+        $('.row-checkbox').closest('tr').removeClass('selected-row');
+        updateSelectedDisplay();
+        saveSelectionToSession();
+    });
+
+    $('#schedule-form').on('submit', function(e) {
+        e.preventDefault();
+
+        const scheduleName = $('#schedule-name').val().trim();
+        const description = $('#schedule-description').val().trim();
+
+        if (!scheduleName || selectedRows.length === 0) {
+            showError('Please enter a schedule name and select at least one row');
+            return;
+        }
+
+        if (scheduleName.length < 2) {
+            showError('Schedule name must be at least 2 characters long');
+            return;
+        }
+
+        // Get final column list for the schedule
+        const mandatoryColumns = MANDATORY_COLUMNS.filter(col =>
+            columns.some(dataCol =>
+                dataCol.toLowerCase().includes(col.toLowerCase()) ||
+                col.toLowerCase().includes(dataCol.toLowerCase())
+            )
+        );
+
+        const finalColumns = [...mandatoryColumns, ...selectedMonthColumns];
+
+        if (finalColumns.length === 0) {
+            showError('No valid columns selected for the schedule');
+            return;
+        }
+
+        const $btn = $('#create-schedule-btn');
+        $btn.prop('disabled', true).html('<i class="bi bi-hourglass me-1"></i>Creating...');
+
+        $.ajax({
+            url: '/create_schedule',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                name: scheduleName,
+                description: description,
+                selected_rows: selectedRows,
+                selected_columns: finalColumns
+            }),
+            success: function(response) {
+                if (response.success) {
+                    $('#schedule-name').val('');
+                    $('#schedule-description').val('');
+                    $('#clear-selection').click();
+
+                    // Reset column selection
+                    selectedMonthColumns = [];
+                    $('.month-checkbox').prop('checked', false).closest('.month-checkbox-container').removeClass('selected');
+                    updateColumnCounts();
+
+                    alert(`Schedule created successfully with ${response.columns_included} columns!`);
+
+                    if (confirm('View all schedules?')) {
+                        window.location.href = '/schedules';
+                    }
+                } else {
+                    showError(response.error || 'Creation failed');
+                }
+            },
+            error: function(xhr) {
+                let error = 'Failed to create schedule';
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    error = response.error || error;
+                } catch(e) {
+                    if (xhr.status === 400) {
+                        error = 'Invalid request - please check your input';
+                    }
+                }
+                showError(error);
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bi bi-save me-1"></i>Create Schedule');
+            }
+        });
+    });
+});
+
+function generateFilterInputs() {
+    const $container = $('#filter-inputs');
+    $container.empty();
+
+    // Add status filter if data has status columns
+    if (hasStatusColumns(allData)) {
+        const statusFilterHtml = `
+            <div class="col-md-3 col-sm-4 col-6">
+                <label class="form-label small">Status Filter</label>
+                <select class="form-control form-control-sm" id="status-filter">
+                    <option value="">All Status</option>
+                    <option value="O">🟢 Open (O)</option>
+                    <option value="F">🔴 Finished (F)</option>
+                    <option value="L">⚪ Empty (L)</option>
+                    <option value="mixed">🔄 Mixed Status</option>
+                </select>
+            </div>`;
+        $container.append(statusFilterHtml);
+
+        $('#status-filter').on('change', function() {
+            applyStatusFilter();
+        });
+    }
+
+    columns.forEach(col => {
+        const colId = col.replace(/[^a-zA-Z0-9]/g, '_');
+        const filterHtml = `
+            <div class="col-md-3 col-sm-4 col-6">
+                <label class="form-label small">${escapeHtml(col)}</label>
+                <div class="position-relative">
+                    <input type="text" class="form-control form-control-sm filter-input"
+                           id="filter_${colId}" data-column="${col}"
+                           placeholder="Search ${col}..." autocomplete="off">
+                    <div class="dropdown-menu position-absolute w-100"
+                         id="dropdown_${colId}"
+                         style="display: none; max-height: 200px; overflow-y: auto; z-index: 1050;">
+                    </div>
+                </div>
+            </div>`;
+        $container.append(filterHtml);
+    });
+
+    setupFilterAutocomplete();
+}
+
+function setupFilterAutocomplete() {
+    $('.filter-input').each(function() {
+        const $input = $(this);
+        const column = $input.data('column');
+        const colId = column.replace(/[^a-zA-Z0-9]/g, '_');
+        const $dropdown = $(`#dropdown_${colId}`);
+
+        const uniqueValues = [...new Set(
+            allData.map(row => (row[column] || '').toString().trim())
+                  .filter(val => val !== '')
+        )].sort();
+
+        $input.on('input focus', function() {
+            const query = $(this).val().toLowerCase().trim();
+
+            if (query.length === 0) {
+                $dropdown.hide();
+                return;
+            }
+
+            const matchingOptions = uniqueValues.filter(value =>
+                value.toLowerCase().includes(query)
+            ).slice(0, 10);
+
+            if (matchingOptions.length === 0) {
+                $dropdown.hide();
+                return;
+            }
+
+            let optionsHtml = '';
+            matchingOptions.forEach(option => {
+                const highlightedOption = option.replace(
+                    new RegExp(`(${escapeHtml(query)})`, 'gi'),
+                    '<mark>$1</mark>'
+                );
+                optionsHtml += `
+                    <div class="dropdown-item small py-1 px-2"
+                         style="cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                         data-value="${escapeHtml(option)}">
+                        ${highlightedOption}
+                    </div>`;
+            });
+
+            $dropdown.html(optionsHtml).show();
+
+            $dropdown.find('.dropdown-item').off('click').on('click', function() {
+                const selectedValue = $(this).data('value');
+                $input.val(selectedValue);
+                $dropdown.hide();
+
+                clearTimeout(window.filterTimeout);
+                window.filterTimeout = setTimeout(applyFilters, 100);
+            });
+        });
+
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest(`#filter_${colId}`).length &&
+                !$(e.target).closest(`#dropdown_${colId}`).length) {
+                $dropdown.hide();
+            }
+        });
+
+        $input.on('keydown', function(e) {
+            const $items = $dropdown.find('.dropdown-item');
+            const $active = $items.filter('.active');
+            let index = $items.index($active);
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                $items.removeClass('active');
+                index = (index + 1) % $items.length;
+                $items.eq(index).addClass('active');
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                $items.removeClass('active');
+                index = index <= 0 ? $items.length - 1 : index - 1;
+                $items.eq(index).addClass('active');
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const $activeItem = $items.filter('.active');
+                if ($activeItem.length) {
+                    $activeItem.click();
+                }
+            } else if (e.key === 'Escape') {
+                $dropdown.hide();
+            }
+        });
+
+        $(document).on('mouseenter', `#dropdown_${colId} .dropdown-item`, function() {
+            $(this).siblings().removeClass('active');
+            $(this).addClass('active');
+        });
+    });
+
+    $('.filter-input').on('input', function() {
+        clearTimeout(window.filterTimeout);
+        window.filterTimeout = setTimeout(applyFilters, 500);
+    });
+}
+
+function applyFilters() {
+    activeFilters = {};
+    let hasFilters = false;
+
+    $('.filter-input').each(function() {
+        const value = $(this).val().trim().toLowerCase();
+        const column = $(this).data('column');
+        if (value) {
+            activeFilters[column] = value;
+            hasFilters = true;
+        }
+    });
+
+    if (!hasFilters) {
+        filteredData = allData;
+    } else {
+        filteredData = allData.filter(row => {
+            return Object.keys(activeFilters).every(column => {
+                const cellValue = (row[column] || '').toString().toLowerCase();
+                const filterValue = activeFilters[column];
+                return cellValue.includes(filterValue);
+            });
+        });
+    }
+
+    updateDisplayWithFilteredData();
+    updateFilterInfo();
+}
+
+function applyStatusFilter() {
+    const statusFilter = $('#status-filter').val();
+
+    if (!statusFilter) {
+        applyFilters();
+        return;
+    }
+
+    activeFilters = {};
+    let hasOtherFilters = false;
+
+    $('.filter-input').each(function() {
+        const value = $(this).val().trim().toLowerCase();
+        const column = $(this).data('column');
+        if (value) {
+            activeFilters[column] = value;
+            hasOtherFilters = true;
+        }
+    });
+
+    let dataToFilter = hasOtherFilters ?
+        allData.filter(row => {
+            return Object.keys(activeFilters).every(column => {
+                const cellValue = (row[column] || '').toString().toLowerCase();
+                const filterValue = activeFilters[column];
+                return cellValue.includes(filterValue);
+            });
+        }) : allData;
+
+    if (statusFilter === 'mixed') {
+        filteredData = dataToFilter.filter(row => {
+            const statuses = Object.keys(MONTH_STATUS_COLUMNS).map(col => row[col]).filter(Boolean);
+            const uniqueStatuses = [...new Set(statuses)];
+            return uniqueStatuses.length > 1;
+        });
+    } else {
+        filteredData = dataToFilter.filter(row => {
+            const dominantStatus = getRowDominantStatus(row);
+            return dominantStatus === statusFilter;
+        });
+    }
+
+    updateDisplayWithFilteredData();
+    updateFilterInfo();
+}
+
+function updateDisplayWithFilteredData() {
+    currentData = filteredData.slice(0, MAX_DISPLAY_ROWS);
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+
+    if (hasStatusColumns(filteredData)) {
+        renderFilteredRowsWithStatusColors(0, Math.min(MAX_DISPLAY_ROWS, filteredData.length));
+    } else {
+        renderFilteredRows(0, Math.min(MAX_DISPLAY_ROWS, filteredData.length));
+    }
+
+    updateRowInfo();
+
+    if (filteredData.length > MAX_DISPLAY_ROWS) {
+        $('#load-more').show();
+    } else {
+        $('#load-more').hide();
+    }
+
+    selectedRows = [];
+    updateSelectedDisplay();
+}
+
+function renderFilteredRows(startIndex, endIndex) {
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < filteredData.length; i++) {
+        const row = filteredData[i];
+        const originalIndex = allData.findIndex(r => JSON.stringify(r) === JSON.stringify(row));
+        const tr = document.createElement('tr');
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${originalIndex}"></td>`;
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+
+            let displayValue = escapeHtml(truncated);
+            if (activeFilters[col]) {
+                const regex = new RegExp(`(${escapeHtml(activeFilters[col])})`, 'gi');
+                displayValue = displayValue.replace(regex, '<mark>$1</mark>');
+            }
+
+            cellHtml += `<td title="${escapeHtml(value)}">${displayValue}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+    currentData = filteredData.slice(0, endIndex);
+}
+
+function clearAllFilters() {
+    $('.filter-input').val('');
+    $('#status-filter').val('');
+    activeFilters = {};
+    filteredData = allData;
+    updateDisplayWithFilteredData();
+    updateFilterInfo();
+}
+
+function updateFilterInfo() {
+    const $info = $('#filter-info');
+    const filterCount = Object.keys(activeFilters).length;
+    const statusFilter = $('#status-filter').val();
+
+    if (filterCount === 0 && !statusFilter) {
+        $info.text('');
+    } else {
+        const totalFilters = filterCount + (statusFilter ? 1 : 0);
+        $info.text(`${totalFilters} filter(s) active - showing ${filteredData.length} of ${allData.length} rows`);
+    }
+}
+
+function renderRows(startIndex, endIndex) {
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < allData.length; i++) {
+        const row = allData[i];
+        const tr = document.createElement('tr');
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${i}"></td>`;
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+            cellHtml += `<td title="${escapeHtml(value)}">${escapeHtml(truncated)}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+    currentData = allData.slice(0, endIndex);
+}
+
+function loadMoreRows() {
+    const dataSource = Object.keys(activeFilters).length > 0 ? filteredData : allData;
+    const currentDisplayed = currentData.length;
+    const newEnd = Math.min(currentDisplayed + CHUNK_SIZE, dataSource.length);
+
+    $('#load-more').prop('disabled', true).html('<i class="bi bi-hourglass"></i> Loading...');
+
+    setTimeout(() => {
+        if (Object.keys(activeFilters).length > 0) {
+            if (hasStatusColumns(dataSource)) {
+                renderFilteredRowsWithStatusColors(currentDisplayed, newEnd);
+            } else {
+                renderFilteredRows(currentDisplayed, newEnd);
+            }
+        } else {
+            if (hasStatusColumns(dataSource)) {
+                renderRowsWithStatusColors(currentDisplayed, newEnd);
+            } else {
+                renderRows(currentDisplayed, newEnd);
+            }
+        }
+
+        $('#load-more').prop('disabled', false).html('<i class="bi bi-plus-circle"></i> Load More');
+
+        if (newEnd >= dataSource.length) {
+            $('#load-more').hide();
+        }
+
+        updateRowInfo();
+    }, 100);
+}
+
+function updateRowInfo() {
+    const dataSource = Object.keys(activeFilters).length > 0 ? filteredData : allData;
+    const displayed = Math.min(currentData.length, dataSource.length);
+    const total = dataSource.length;
+
+    if (Object.keys(activeFilters).length > 0) {
+        if (total > displayed) {
+            $('#row-info').text(`Showing ${displayed} of ${total} filtered rows (${allData.length} total)`);
+        } else {
+            $('#row-info').text(`All ${total} filtered rows displayed (${allData.length} total)`);
+        }
+    } else {
+        if (total > displayed) {
+            $('#row-info').text(`Showing ${displayed} of ${total} rows`);
+        } else {
+            $('#row-info').text(`All ${total} rows displayed`);
+        }
+    }
+}
+
+function showRowLimitInfo(totalRows) {
+    const message = `Your file has ${totalRows} rows. Showing first ${MAX_DISPLAY_ROWS} for performance. Use "Load More" to see additional rows, or "Select All" to select all ${totalRows} rows.`;
+
+    const alertHtml = `
+        <div class="alert alert-info alert-dismissible fade show mt-2" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>`;
+
+    $('#data-section .col-9 .card-body').prepend(alertHtml);
+}
+
+function updateSelectedDisplay() {
+    $('#selection-info').text(`${selectedRows.length} rows selected`);
+    $('#selected-count').text(selectedRows.length);
+    $('#create-schedule-btn').prop('disabled', selectedRows.length === 0);
+
+    const $container = $('#selected-items');
+
+    if (selectedRows.length === 0) {
+        $container.html('<p class="text-muted text-center mb-0 small"><i class="bi bi-arrow-left me-1"></i>Select rows from the table</p>');
+        return;
+    }
+
+    const displayItems = selectedRows.slice(0, 20);
+    const hasMore = selectedRows.length > 20;
+
+    let itemsHtml = '';
+    displayItems.forEach((row, index) => {
+        let displayText = getRowDisplayText(row);
+        const dominantStatus = getRowDominantStatus(row);
+
+        let itemClass = 'schedule-item d-flex justify-content-between align-items-start';
+        if (dominantStatus) {
+            const statusClass = dominantStatus === 'O' ? 'status-summary dominant-open' :
+                               dominantStatus === 'F' ? 'status-summary dominant-finished' :
+                               'status-summary dominant-empty';
+            itemClass += ` ${statusClass}`;
+        }
+
+        itemsHtml += `
+            <div class="${itemClass}">
+                <div class="flex-grow-1">
+                    <small class="text-muted">#${index + 1}</small>
+                    <div class="fw-medium small">${escapeHtml(displayText)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger remove-selected-item ms-2 p-1"
+                        data-index="${index}" title="Remove this item" style="font-size: 0.7rem; line-height: 1;">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>`;
+    });
+
+    if (hasMore) {
+        itemsHtml += `<div class="text-center text-muted mt-2"><small>... and ${selectedRows.length - 20} more items</small></div>`;
+    }
+
+    $container.html(itemsHtml);
+}
+
+function getRowDisplayText(row) {
+    const keyFields = ['Kunde', 'Messstelle', 'Parameter', 'Häufigkeit'];
+    let displayText = '';
+
+    for (const field of keyFields) {
+        const value = row[field] || '';
+        if (value && value.toString().trim()) {
+            if (displayText) displayText += ' | ';
+            displayText += value.toString().substring(0, 25);
+            if (displayText.length > 80) break;
+        }
+    }
+
+    if (!displayText) {
+        const keys = Object.keys(row).slice(0, 2);
+        for (const key of keys) {
+            const value = row[key];
+            if (value && value.toString().trim()) {
+                if (displayText) displayText += ' | ';
+                displayText += `${key}: ${value.toString().substring(0, 15)}`;
+            }
+        }
+    }
+
+    const dominantStatus = getRowDominantStatus(row);
+    if (dominantStatus) {
+        const statusText = dominantStatus === 'O' ? '🟢' :
+                          dominantStatus === 'F' ? '🔴' :
+                          dominantStatus === 'L' ? '⚪' : '⚫';
+        displayText = `${statusText} ${displayText}`;
+    }
+
+    return displayText || 'Row data';
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showLoading() {
+    $('#loading').addClass('show');
+    $('#upload-section button').prop('disabled', true);
+}
+
+function hideLoading() {
+    $('#loading').removeClass('show');
+    $('#upload-section button').prop('disabled', false);
+}
+
+function showError(message) {
+    alert('Error: ' + message);
+}
+</script>
+{% endblock %}
